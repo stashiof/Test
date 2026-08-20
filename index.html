@@ -265,46 +265,29 @@
 
   let ws = null;
   let audioCtx = null;
+  let playCtx = null;
   let micStream = null;
   let sourceNode = null;
+  let processorNode = null;
   let isCallActive = false;
-
-  // Audio Worklet for capturing mic and downsampling to 16kHz PCM
-  const workletCode = `
-    class PCMProcessor extends AudioWorkletProcessor {
-      process(inputs) {
-        const input = inputs[0];
-        if (input.length > 0) {
-          const float32 = input[0];
-          // Downsample to 16kHz (assuming context sample rate is 44100 or 48000)
-          const ratio = Math.round(sampleRate / 16000);
-          const targetLength = Math.ceil(float32.length / ratio);
-          const int16 = new Int16Array(targetLength);
-          
-          let j = 0;
-          for (let i = 0; i < float32.length; i += ratio) {
-            const s = Math.max(-1, Math.min(1, float32[i]));
-            int16[j++] = s < 0 ? s * 0x8000 : s * 0x7FFF;
-          }
-          this.port.postMessage(int16.buffer);
-        }
-        return true;
-      }
-    }
-    registerProcessor('pcm-processor', PCMProcessor);
-  `;
 
   // Setup Audio Context
   async function setupAudio() {
     if (!audioCtx) {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const blob = new Blob([workletCode], { type: 'application/javascript' });
-      const workletUrl = URL.createObjectURL(blob);
-      await audioCtx.audioWorklet.addModule(workletUrl);
     }
     if (audioCtx.state === 'suspended') {
       await audioCtx.resume();
     }
+    
+    // Gemini থেকে অডিও প্লে করার জন্য আলাদা 24kHz কন্টেক্সট
+    if (!playCtx) {
+      playCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+    }
+    if (playCtx.state === 'suspended') {
+      await playCtx.resume();
+    }
+    
     return audioCtx;
   }
 
@@ -327,12 +310,6 @@
     for (let i = 0; i < len; i++) {
       bytes[i] = binaryString.charCodeAt(i);
     }
-
-    // Gemini outputs 24kHz PCM, so we need a 24kHz AudioContext for playback
-    if (!window._playCtx) {
-      window._playCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
-    }
-    const playCtx = window._playCtx;
 
     const audioBuffer = playCtx.createBuffer(1, bytes.length / 2, 24000);
     const channelData = audioBuffer.getChannelData(0);
@@ -362,7 +339,7 @@
       statusText.textContent = "সংযোগ করা হচ্ছে...";
       stage.classList.add('connecting');
       
-      // 1. Setup Mic & Audio Context (Requesting standard constraints)
+      // 1. Setup Mic & Audio Context
       micStream = await navigator.mediaDevices.getUserMedia({ 
         audio: { 
           echoCancellation: true, 
@@ -373,11 +350,25 @@
       
       const ctx = await setupAudio();
       sourceNode = ctx.createMediaStreamSource(micStream);
-      const node = new AudioWorkletNode(ctx, 'pcm-processor');
       
-      node.port.onmessage = (event) => {
+      // ব্রাউজারের জন্য সবচেয়ে নিরাপদ অডিও প্রসেসর ব্যবহার করা হচ্ছে
+      processorNode = ctx.createScriptProcessor(4096, 1, 1);
+      
+      processorNode.onaudioprocess = (e) => {
+        const input = e.inputBuffer.getChannelData(0);
+        // 16kHz তে ডাউনস্যাম্পল করা
+        const ratio = Math.floor(ctx.sampleRate / 16000);
+        const newLength = Math.ceil(input.length / ratio);
+        const int16 = new Int16Array(newLength);
+        
+        for (let i = 0; i < newLength; i++) {
+          const idx = Math.floor(i * ratio);
+          const s = Math.max(-1, Math.min(1, input[idx]));
+          int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+        }
+        
         if (ws && ws.readyState === WebSocket.OPEN) {
-          const base64 = arrayBufferToBase64(event.data);
+          const base64 = arrayBufferToBase64(int16.buffer);
           ws.send(JSON.stringify({
             "realtimeInput": {
               "mediaChunks": [{
@@ -389,8 +380,8 @@
         }
       };
       
-      sourceNode.connect(node);
-      // Do not connect node to destination to avoid hearing ourselves
+      sourceNode.connect(processorNode);
+      processorNode.connect(ctx.destination); // কিছু ব্রাউজারে প্রসেসর চালু রাখার জন্য এটি প্রয়োজন
 
       // 2. Connect WebSocket
       ws = new WebSocket(WS_URL);
@@ -465,9 +456,10 @@
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
+        console.error("WebSocket closed. Code:", event.code, "Reason:", event.reason);
         if (isCallActive) {
-          statusText.textContent = "সংযোগ বিচ্ছিন্ন হয়েছে";
+          statusText.textContent = `সংযোগ বিচ্ছিন্ন: ${event.reason || 'সার্ভার সমস্যা'}`;
         }
         endCall();
       };
@@ -480,8 +472,9 @@
 
     } catch (err) {
       console.error("Mic Access Error:", err);
-      statusText.textContent = "মাইক্রোফোন অ্যাক্সেস ব্যর্থ! অনুগ্রহ করে Live Server বা HTTPS লিংক ব্যবহার করুন।";
+      statusText.textContent = "মাইক্রোফোন অ্যাক্সেস ব্যর্থ! অনুগ্রহ করে ব্রাউজার সেটিংস চেক করুন।";
       stage.classList.remove('connecting');
+      endCall();
     }
   }
 
@@ -491,7 +484,6 @@
     callIcon.innerHTML = `<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>`;
     
     stage.classList.remove('speaking', 'listening', 'connecting');
-    statusText.textContent = "কল শেষ হয়েছে";
 
     if (ws) {
       ws.close();
@@ -504,6 +496,10 @@
     if (sourceNode) {
       sourceNode.disconnect();
       sourceNode = null;
+    }
+    if (processorNode) {
+      processorNode.disconnect();
+      processorNode = null;
     }
   }
 </script>
