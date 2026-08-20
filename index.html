@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>নেবুলা কল</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Baloo+Da+2:wght@500;600;700;800&display=swap');
+
+  :root{
+    --cosmo-950:#0B0C15;
+    --cosmo-800:#1A0B2E;
+    --cosmo-600:#2D1B4E;
+    --cosmo-400:#5D2E8C;
+    --sand-100:#F6F1E4;
+    --sand-200:#EDE4CC;
+    --magic:#C77BFF;
+    --magic-deep:#8B00D9;
+    --star:#FFD700;
+    --ink:#1A1A2E;
+    --paper:#FFFCF5;
+    --red-call:#ff4757;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 20% -10%, rgba(255,215,0,0.12), transparent 60%),
+      radial-gradient(ellipse 700px 500px at 100% 100%, rgba(199,123,255,0.18), transparent 55%),
+      var(--cosmo-950);
+    color:var(--ink);
+    font-family:'Hind Siliguri', sans-serif;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:28px;
+  }
+
+  .app{
+    width:100%;
+    max-width:480px;
+    background:var(--paper);
+    border-radius:28px;
+    box-shadow:0 1px 0 rgba(255,255,255,0.6) inset, 0 30px 70px rgba(0,0,0,0.45);
+    overflow:hidden;
+    position:relative;
+  }
+
+  .topband{
+    background: radial-gradient(circle at 30% 20%, rgba(255,215,0,0.35), transparent 55%), linear-gradient(160deg, var(--cosmo-800) 0%, var(--cosmo-950) 100%);
+    padding:40px 28px 0;
+    position:relative;
+    overflow:hidden;
+  }
+
+  .topband::after{
+    content:""; position:absolute; inset:0;
+    background-image: radial-gradient(circle, rgba(246,241,228,0.1) 1px, transparent 1px);
+    background-size:14px 14px; opacity:0.6;
+  }
+
+  .brand-row{
+    display:flex; align-items:center; justify-content:space-between;
+    position:relative; z-index:1;
+  }
+
+  .brand{
+    font-family:'Baloo Da 2', sans-serif; font-weight:800; font-size:15px;
+    letter-spacing:0.06em; color:var(--sand-100); text-transform:uppercase; opacity:0.85;
+  }
+
+  .stage-wrap{
+    position:relative; height:260px; display:flex; align-items:flex-end; justify-content:center; z-index:1;
+  }
+
+  .aura{
+    position:absolute; bottom:20px; left:50%; transform:translateX(-50%);
+    width:210px; height:210px; border-radius:50%;
+    background:radial-gradient(circle, rgba(255,215,0,0.3) 0%, transparent 68%);
+    opacity:0; transition:opacity 0.4s ease;
+  }
+  .stage.speaking .aura, .stage.listening .aura, .stage.connecting .aura { opacity:1; }
+
+  .aura-ring{
+    position:absolute; bottom:20px; left:50%; transform:translateX(-50%);
+    border-radius:50%; border:1.5px solid rgba(199,123,255,0.5); opacity:0;
+  }
+  .aura-ring.r1{ width:150px; height:150px; }
+  .aura-ring.r2{ width:190px; height:190px; }
+  .aura-ring.r3{ width:230px; height:230px; }
+
+  .stage.speaking .aura-ring, .stage.listening .aura-ring { animation:pulse-ring 1.8s ease-out infinite; }
+  .stage.speaking .aura-ring.r2, .stage.listening .aura-ring.r2 { animation-delay:0.4s; }
+  .stage.speaking .aura-ring.r3, .stage.listening .aura-ring.r3 { animation-delay:0.8s; }
+
+  @keyframes pulse-ring{
+    0%{ opacity:0.55; transform:translateX(-50%) scale(0.85); }
+    100%{ opacity:0; transform:translateX(-50%) scale(1.12); }
+  }
+
+  .stage{ position:relative; width:200px; height:240px; }
+  .creature{
+    position:absolute; bottom:14px; left:50%; transform:translateX(-50%);
+    width:172px; height:200px; animation:breathe 4s ease-in-out infinite;
+  }
+
+  @keyframes breathe{
+    0%,100%{ transform:translateX(-50%) scale(1); }
+    50%{ transform:translateX(-50%) scale(1.018); }
+  }
+
+  .stage.speaking .creature{ animation:bob 0.46s ease-in-out infinite; }
+  @keyframes bob{
+    0%,100%{ transform:translateX(-50%) translateY(0) rotate(0deg); }
+    50%{ transform:translateX(-50%) translateY(-5px) rotate(-1deg); }
+  }
+
+  .stage.listening .creature { animation:tilt 1.6s ease-in-out infinite; }
+  @keyframes tilt{
+    0%,100%{ transform:translateX(-50%) rotate(0deg); }
+    50%{ transform:translateX(-50%) rotate(3deg); }
+  }
+
+  /* Pet Design */
+  .shadow{ position:absolute; bottom:-10px; left:50%; transform:translateX(-50%); width:110px; height:16px; background:radial-gradient(ellipse, rgba(11,12,21,0.35) 0%, transparent 72%); border-radius:50%; }
+  .ear{ position:absolute; top:-30px; width:36px; height:90px; background:linear-gradient(160deg, var(--cosmo-400), var(--cosmo-800)); border-radius:50% 50% 40% 40% / 80% 80% 20% 20%; z-index:0; }
+  .ear.left{ left:24px; transform:rotate(-15deg); }
+  .ear.right{ right:24px; transform:rotate(15deg); }
+  .ear::after{ content:""; position:absolute; top:12px; left:50%; transform:translateX(-50%); width:16px; height:60px; background:var(--magic); opacity:0.6; border-radius:50% 50% 40% 40% / 80% 80% 20% 20%; }
+  .body{ position:absolute; bottom:0; left:50%; transform:translateX(-50%); width:150px; height:140px; background:linear-gradient(155deg, var(--cosmo-400) 0%, var(--cosmo-600) 62%, var(--cosmo-800) 100%); border-radius:50% 50% 45% 45% / 58% 58% 42% 42%; z-index:1; }
+  .belly{ position:absolute; bottom:8px; left:50%; transform:translateX(-50%); width:88px; height:82px; background:linear-gradient(180deg, var(--sand-100), var(--sand-200)); border-radius:50% 50% 46% 46% / 60% 60% 40% 40%; }
+  .fleck{ position:absolute; background:var(--star); border-radius:50%; opacity:0.7; box-shadow: 0 0 4px var(--star); }
+  .fleck.f1{ width:6px; height:6px; top:26px; left:24px; }
+  .fleck.f2{ width:4px; height:4px; top:44px; right:20px; }
+  .fleck.f3{ width:5px; height:5px; bottom:30px; left:16px; }
+  .face{ position:absolute; top:22px; left:50%; transform:translateX(-50%); width:118px; height:82px; z-index:2; }
+  .eye-socket{ position:absolute; top:20px; width:28px; height:28px; background:var(--sand-100); border-radius:50%; }
+  .eye-socket.l{ left:14px; } .eye-socket.r{ right:14px; }
+  .eye{ position:absolute; top:5px; left:50%; transform:translateX(-50%); width:16px; height:20px; background:var(--cosmo-950); border-radius:50%; animation:blink 5s infinite; }
+  .eye::after{ content:""; position:absolute; top:2px; left:2px; width:6px; height:6px; background:var(--star); border-radius:50%; box-shadow: 0 0 5px var(--star); }
+  @keyframes blink{ 0%, 93%, 100%{ transform:translateX(-50%) scaleY(1); } 96%{ transform:translateX(-50%) scaleY(0.1); } }
+  .brow{ position:absolute; top:-3px; width:16px; height:4px; background:var(--cosmo-800); border-radius:4px; opacity:0.5; }
+  .brow.l{ left:14px; transform:rotate(-8deg); } .brow.r{ right:14px; transform:rotate(8deg); }
+  .cheek{ position:absolute; top:38px; width:18px; height:11px; background:var(--magic); opacity:0.4; border-radius:50%; }
+  .cheek.l{ left:0px; } .cheek.r{ right:0px; }
+  .snout{ position:absolute; top:44px; left:50%; transform:translateX(-50%); width:34px; height:24px; background:var(--sand-100); border-radius:50%; }
+  .nose{ position:absolute; top:5px; left:50%; transform:translateX(-50%); width:10px; height:7px; background:var(--magic-deep); border-radius:50%; }
+  .mouth{ position:absolute; top:13px; left:50%; transform:translateX(-50%); width:18px; height:8px; border-bottom:2.5px solid var(--magic-deep); border-radius:0 0 14px 14px; transition:all 0.15s; }
+  .stage.speaking .mouth{ width:14px; height:12px; border:2.5px solid var(--magic-deep); border-top:none; border-radius:0 0 50% 50%; animation:talk 0.32s infinite; }
+  @keyframes talk{ 0%,100%{ height:6px; } 50%{ height:13px; } }
+  .star-accent{ position:absolute; top:-4px; left:50%; transform:translateX(-50%) rotate(45deg); width:14px; height:14px; background:var(--star); box-shadow: 0 0 12px var(--star); border-radius:3px; z-index:3; }
+  .wing{ position:absolute; top:40px; width:20px; height:30px; background:linear-gradient(45deg, var(--magic), transparent); border-radius:50% 10% 50% 10%; opacity:0.6; z-index:0; }
+  .wing.l{ left:-10px; transform:rotate(-20deg); } .wing.r{ right:-10px; transform:rotate(20deg) scaleX(-1); }
+  .paw{ position:absolute; bottom:-4px; width:30px; height:20px; background:var(--cosmo-800); border-radius:50%; z-index:2; }
+  .paw.l{ left:18px; } .paw.r{ right:18px; }
+
+  .status-text{
+    text-align:center; font-size:14px; font-weight:600; color:var(--star);
+    letter-spacing:0.03em; padding:0 28px 30px; position:relative; z-index:1; min-height:20px;
+  }
+
+  /* Call Button Area */
+  .call-area{
+    padding:30px 26px 40px; display:flex; flex-direction:column; align-items:center; gap:20px;
+  }
+
+  .transcript{
+    width:100%; min-height:40px; max-height:100px; overflow-y:auto;
+    font-size:14px; color:var(--ink); text-align:center; line-height:1.6; font-weight:500;
+    padding:0 10px;
+  }
+  .transcript span { color: var(--cosmo-600); font-weight: 600; }
+
+  .call-btn{
+    width:70px; height:70px; border-radius:50%; border:none; cursor:pointer;
+    background:linear-gradient(160deg, var(--cosmo-600), var(--cosmo-800));
+    color:#fff; display:flex; align-items:center; justify-content:center;
+    box-shadow:0 8px 20px rgba(45,27,78,0.4); transition:all 0.2s;
+  }
+  .call-btn:hover{ transform:scale(1.05); }
+  .call-btn:active{ transform:scale(0.95); }
+  .call-btn svg{ width:28px; height:28px; }
+
+  .call-btn.active{
+    background:linear-gradient(160deg, #ff4757, #b82935);
+    box-shadow:0 8px 20px rgba(255,71,87,0.4);
+  }
+  
+  ::-webkit-scrollbar{ width:5px; }
+  ::-webkit-scrollbar-thumb{ background:var(--sand-200); border-radius:10px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="topband">
+    <div class="brand-row">
+      <div class="brand">নেবুলা</div>
+    </div>
+
+    <div class="stage-wrap">
+      <div class="stage" id="stage">
+        <div class="aura"></div>
+        <div class="aura-ring r1"></div>
+        <div class="aura-ring r2"></div>
+        <div class="aura-ring r3"></div>
+
+        <div class="creature">
+          <div class="shadow"></div>
+          <div class="ear left"></div>
+          <div class="ear right"></div>
+          <div class="wing l"></div>
+          <div class="wing r"></div>
+          <div class="body">
+            <div class="fleck f1"></div>
+            <div class="fleck f2"></div>
+            <div class="fleck f3"></div>
+            <div class="belly"></div>
+            <div class="paw l"></div>
+            <div class="paw r"></div>
+          </div>
+          <div class="star-accent"></div>
+          <div class="face">
+            <div class="brow l"></div>
+            <div class="brow r"></div>
+            <div class="eye-socket l"><div class="eye"></div></div>
+            <div class="eye-socket r"><div class="eye"></div></div>
+            <div class="cheek l"></div>
+            <div class="cheek r"></div>
+            <div class="snout">
+              <div class="nose"></div>
+              <div class="mouth"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="status-text" id="statusText">কল করতে নিচের বাটনে চাপ দিন</div>
+  </div>
+
+  <div class="call-area">
+    <div class="transcript" id="transcript">এখানে কথোপকথন দেখা যাবে...</div>
+    
+    <button class="call-btn" id="callBtn" onclick="toggleCall()">
+      <svg id="callIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script>
+  const stage = document.getElementById('stage');
+  const statusText = document.getElementById('statusText');
+  const callBtn = document.getElementById('callBtn');
+  const callIcon = document.getElementById('callIcon');
+  const transcript = document.getElementById('transcript');
+
+  const API_KEY = "AIzaSyAar9mOcXj_-isHybwMzFtKmtg6hBHXJTE";
+  const MODEL_ID = "gemini-3.1-flash-live-preview";
+  const WS_URL = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${API_KEY}`;
+
+  let ws = null;
+  let audioCtx = null;
+  let micStream = null;
+  let sourceNode = null;
+  let isCallActive = false;
+
+  // Audio Worklet for capturing mic and downsampling to 16kHz PCM
+  const workletCode = `
+    class PCMProcessor extends AudioWorkletProcessor {
+      process(inputs) {
+        const input = inputs[0];
+        if (input.length > 0) {
+          const float32 = input[0];
+          // Downsample to 16kHz (assuming context sample rate is 44100 or 48000)
+          const ratio = Math.round(sampleRate / 16000);
+          const targetLength = Math.ceil(float32.length / ratio);
+          const int16 = new Int16Array(targetLength);
+          
+          let j = 0;
+          for (let i = 0; i < float32.length; i += ratio) {
+            const s = Math.max(-1, Math.min(1, float32[i]));
+            int16[j++] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+          }
+          this.port.postMessage(int16.buffer);
+        }
+        return true;
+      }
+    }
+    registerProcessor('pcm-processor', PCMProcessor);
+  `;
+
+  // Setup Audio Context
+  async function setupAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const blob = new Blob([workletCode], { type: 'application/javascript' });
+      const workletUrl = URL.createObjectURL(blob);
+      await audioCtx.audioWorklet.addModule(workletUrl);
+    }
+    if (audioCtx.state === 'suspended') {
+      await audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  // Convert ArrayBuffer to Base64
+  function arrayBufferToBase64(buffer) {
+    let binary = '';
+    const bytes = new Uint8Array(buffer);
+    const len = bytes.byteLength;
+    for (let i = 0; i < len; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return window.btoa(binary);
+  }
+
+  // Play 24kHz 16-bit PCM from Gemini
+  function playAudioChunk(base64Data) {
+    const binaryString = window.atob(base64Data);
+    const len = binaryString.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+
+    // Gemini outputs 24kHz PCM, so we need a 24kHz AudioContext for playback
+    if (!window._playCtx) {
+      window._playCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+    }
+    const playCtx = window._playCtx;
+
+    const audioBuffer = playCtx.createBuffer(1, bytes.length / 2, 24000);
+    const channelData = audioBuffer.getChannelData(0);
+    const dataView = new DataView(bytes.buffer);
+
+    for (let i = 0; i < channelData.length; i++) {
+      channelData[i] = dataView.getInt16(i * 2, true) / 32768.0;
+    }
+
+    const source = playCtx.createBufferSource();
+    source.buffer = audioBuffer;
+    source.connect(playCtx.destination);
+    source.start(0);
+  }
+
+  // Start Call
+  async function toggleCall() {
+    if (isCallActive) {
+      endCall();
+    } else {
+      await startCall();
+    }
+  }
+
+  async function startCall() {
+    try {
+      statusText.textContent = "সংযোগ করা হচ্ছে...";
+      stage.classList.add('connecting');
+      
+      // 1. Setup Mic & Audio Context (Requesting standard constraints)
+      micStream = await navigator.mediaDevices.getUserMedia({ 
+        audio: { 
+          echoCancellation: true, 
+          noiseSuppression: true,
+          autoGainControl: true
+        } 
+      });
+      
+      const ctx = await setupAudio();
+      sourceNode = ctx.createMediaStreamSource(micStream);
+      const node = new AudioWorkletNode(ctx, 'pcm-processor');
+      
+      node.port.onmessage = (event) => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          const base64 = arrayBufferToBase64(event.data);
+          ws.send(JSON.stringify({
+            "realtimeInput": {
+              "mediaChunks": [{
+                "mimeType": "audio/pcm;rate=16000",
+                "data": base64
+              }]
+            }
+          }));
+        }
+      };
+      
+      sourceNode.connect(node);
+      // Do not connect node to destination to avoid hearing ourselves
+
+      // 2. Connect WebSocket
+      ws = new WebSocket(WS_URL);
+      
+      ws.onopen = () => {
+        isCallActive = true;
+        callBtn.classList.add('active');
+        callIcon.innerHTML = `<path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"></path><line x1="23" y1="1" x2="1" y2="23"></line>`;
+        statusText.textContent = "শুনছি... কথা বলুন";
+        stage.classList.remove('connecting');
+        stage.classList.add('listening');
+
+        // Send Setup Config
+        const setupMessage = {
+          "setup": {
+            "model": `models/${MODEL_ID}`,
+            "generationConfig": {
+              "responseModalities": ["AUDIO"]
+            },
+            "systemInstruction": {
+              "parts": [{ 
+                "text": "তুমি 'নেবুলা' — একটি কাল্পনিক মহাকাশ খরগোশ, যে তারাদের মাঝে বাস করে। তোমার কথা বলার ধরন খুব মিষ্টি, স্বপ্নালু আর কিছুটা রহস্যময়। সবসময় বাংলায় উত্তর দাও, ছোট ও স্বাভাবিক কথ্য ভাষায় (২-৩ বাক্যের মধ্যে)।"
+              }]
+            }
+          }
+        };
+        ws.send(JSON.stringify(setupMessage));
+      };
+
+      ws.onmessage = async (event) => {
+        try {
+          let dataStr = event.data;
+          if (dataStr instanceof Blob) {
+            dataStr = await dataStr.text();
+          }
+          
+          const data = JSON.parse(dataStr);
+
+          if (data.setupComplete) {
+            console.log("Setup complete! Ready to talk.");
+            return;
+          }
+
+          if (data.serverContent && data.serverContent.modelTurn && data.serverContent.modelTurn.parts) {
+            const parts = data.serverContent.modelTurn.parts;
+            for (const part of parts) {
+              if (part.inlineData) {
+                stage.classList.remove('listening');
+                stage.classList.add('speaking');
+                statusText.textContent = "নেবুলা বলছে...";
+                
+                playAudioChunk(part.inlineData.data);
+              }
+              if (part.text) {
+                 transcript.innerHTML = `<span>নেবুলা:</span> ${part.text}`;
+              }
+            }
+          }
+
+          if (data.serverContent && data.serverContent.turnComplete) {
+            stage.classList.remove('speaking');
+            stage.classList.add('listening');
+            statusText.textContent = "শুনছি... কথা বলুন";
+          }
+
+          if (data.serverContent && data.serverContent.inputTranscript) {
+             transcript.innerHTML = `<span>আপনি:</span> ${data.serverContent.inputTranscript.text}`;
+          }
+
+        } catch (e) {
+          console.error("Error parsing WS message:", e);
+        }
+      };
+
+      ws.onclose = () => {
+        if (isCallActive) {
+          statusText.textContent = "সংযোগ বিচ্ছিন্ন হয়েছে";
+        }
+        endCall();
+      };
+
+      ws.onerror = (error) => {
+        console.error("WebSocket Error:", error);
+        statusText.textContent = "সমস্যা হয়েছে! আবার চেষ্টা করুন।";
+        endCall();
+      };
+
+    } catch (err) {
+      console.error("Mic Access Error:", err);
+      statusText.textContent = "মাইক্রোফোন অ্যাক্সেস ব্যর্থ! অনুগ্রহ করে Live Server বা HTTPS লিংক ব্যবহার করুন।";
+      stage.classList.remove('connecting');
+    }
+  }
+
+  function endCall() {
+    isCallActive = false;
+    callBtn.classList.remove('active');
+    callIcon.innerHTML = `<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>`;
+    
+    stage.classList.remove('speaking', 'listening', 'connecting');
+    statusText.textContent = "কল শেষ হয়েছে";
+
+    if (ws) {
+      ws.close();
+      ws = null;
+    }
+    if (micStream) {
+      micStream.getTracks().forEach(track => track.stop());
+      micStream = null;
+    }
+    if (sourceNode) {
+      sourceNode.disconnect();
+      sourceNode = null;
+    }
+  }
+</script>
+
+</body>
+</html>
