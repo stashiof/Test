@@ -158,12 +158,12 @@
 
   .status-text{
     text-align:center; font-size:14px; font-weight:600; color:var(--star);
-    letter-spacing:0.03em; padding:0 28px 30px; position:relative; z-index:1; min-height:20px;
+    letter-spacing:0.03em; padding:0 28px 20px; position:relative; z-index:1; min-height:20px;
   }
 
   /* Call Button Area */
   .call-area{
-    padding:30px 26px 40px; display:flex; flex-direction:column; align-items:center; gap:20px;
+    padding:10px 26px 40px; display:flex; flex-direction:column; align-items:center; gap:20px;
   }
 
   .transcript{
@@ -172,6 +172,41 @@
     padding:0 10px;
   }
   .transcript span { color: var(--cosmo-600); font-weight: 600; }
+
+  .api-key-area {
+    width: 100%;
+    background: var(--sand-100);
+    padding: 15px;
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border: 1px solid var(--sand-200);
+  }
+  .api-key-area label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--cosmo-800);
+  }
+  .api-key-area input {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--sand-200);
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+  }
+  .api-key-area input:focus { border-color: var(--cosmo-600); }
+  .api-key-area button {
+    background: var(--cosmo-600);
+    color: white;
+    border: none;
+    padding: 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .api-saved-msg { color: green; font-size: 12px; text-align: center; display: none; }
 
   .call-btn{
     width:70px; height:70px; border-radius:50%; border:none; cursor:pointer;
@@ -238,10 +273,17 @@
       </div>
     </div>
 
-    <div class="status-text" id="statusText">কল করতে নিচের বাটনে চাপ দিন</div>
+    <div class="status-text" id="statusText">নিচে API Key দিন বা কল করুন</div>
   </div>
 
   <div class="call-area">
+    <div class="api-key-area">
+      <label for="apiKeyInput">আপনার Gemini API Key দিন:</label>
+      <input type="password" id="apiKeyInput" placeholder="AIzaSy...">
+      <button onclick="saveApiKey()">Key সেভ করুন</button>
+      <div class="api-saved-msg" id="apiSavedMsg">API Key সেভ হয়েছে! এখন কল করতে পারেন।</div>
+    </div>
+
     <div class="transcript" id="transcript">এখানে কথোপকথন দেখা যাবে...</div>
     
     <button class="call-btn" id="callBtn" onclick="toggleCall()">
@@ -258,10 +300,29 @@
   const callBtn = document.getElementById('callBtn');
   const callIcon = document.getElementById('callIcon');
   const transcript = document.getElementById('transcript');
+  const apiKeyInput = document.getElementById('apiKeyInput');
+  const apiSavedMsg = document.getElementById('apiSavedMsg');
 
-  const API_KEY = "AIzaSyCEWzJVKDvDSELfzRQeOlpbscoZO3HIU1U";
   const MODEL_ID = "gemini-3.1-flash-live-preview";
-  const WS_URL = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${API_KEY}`;
+  let API_KEY = localStorage.getItem('user_gemini_key') || '';
+  
+  if(API_KEY) {
+    apiKeyInput.value = API_KEY;
+    statusText.textContent = "কল করতে নিচের বাটনে চাপ দিন";
+  }
+
+  function saveApiKey() {
+    const key = apiKeyInput.value.trim();
+    if (key) {
+      localStorage.setItem('user_gemini_key', key);
+      API_KEY = key;
+      apiSavedMsg.style.display = 'block';
+      statusText.textContent = "কল করতে নিচের বাটনে চাপ দিন";
+      setTimeout(() => { apiSavedMsg.style.display = 'none'; }, 3000);
+    } else {
+      alert("অনুগ্রহ করে একটি সঠিক API Key দিন!");
+    }
+  }
 
   let ws = null;
   let audioCtx = null;
@@ -271,45 +332,29 @@
   let processorNode = null;
   let isCallActive = false;
 
-  // Setup Audio Context
   async function setupAudio() {
-    if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    }
-    if (audioCtx.state === 'suspended') {
-      await audioCtx.resume();
-    }
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
     
-    // Gemini থেকে অডিও প্লে করার জন্য আলাদা 24kHz কন্টেক্সট
-    if (!playCtx) {
-      playCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
-    }
-    if (playCtx.state === 'suspended') {
-      await playCtx.resume();
-    }
+    if (!playCtx) playCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+    if (playCtx.state === 'suspended') await playCtx.resume();
     
     return audioCtx;
   }
 
-  // Convert ArrayBuffer to Base64
   function arrayBufferToBase64(buffer) {
     let binary = '';
     const bytes = new Uint8Array(buffer);
     const len = bytes.byteLength;
-    for (let i = 0; i < len; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
+    for (let i = 0; i < len; i++) binary += String.fromCharCode(bytes[i]);
     return window.btoa(binary);
   }
 
-  // Play 24kHz 16-bit PCM from Gemini
   function playAudioChunk(base64Data) {
     const binaryString = window.atob(base64Data);
     const len = binaryString.length;
     const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
+    for (let i = 0; i < len; i++) bytes[i] = binaryString.charCodeAt(i);
 
     const audioBuffer = playCtx.createBuffer(1, bytes.length / 2, 24000);
     const channelData = audioBuffer.getChannelData(0);
@@ -325,13 +370,13 @@
     source.start(0);
   }
 
-  // Start Call
   async function toggleCall() {
-    if (isCallActive) {
-      endCall();
-    } else {
-      await startCall();
+    if (!API_KEY) {
+      statusText.textContent = "অনুগ্রহ করে আগে API Key দিন ও সেভ করুন!";
+      return;
     }
+    if (isCallActive) endCall();
+    else await startCall();
   }
 
   async function startCall() {
@@ -339,24 +384,16 @@
       statusText.textContent = "সংযোগ করা হচ্ছে...";
       stage.classList.add('connecting');
       
-      // 1. Setup Mic & Audio Context
       micStream = await navigator.mediaDevices.getUserMedia({ 
-        audio: { 
-          echoCancellation: true, 
-          noiseSuppression: true,
-          autoGainControl: true
-        } 
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } 
       });
       
       const ctx = await setupAudio();
       sourceNode = ctx.createMediaStreamSource(micStream);
-      
-      // ব্রাউজারের জন্য সবচেয়ে নিরাপদ অডিও প্রসেসর ব্যবহার করা হচ্ছে
       processorNode = ctx.createScriptProcessor(4096, 1, 1);
       
       processorNode.onaudioprocess = (e) => {
         const input = e.inputBuffer.getChannelData(0);
-        // 16kHz তে ডাউনস্যাম্পল করা
         const ratio = Math.floor(ctx.sampleRate / 16000);
         const newLength = Math.ceil(input.length / ratio);
         const int16 = new Int16Array(newLength);
@@ -371,19 +408,16 @@
           const base64 = arrayBufferToBase64(int16.buffer);
           ws.send(JSON.stringify({
             "realtimeInput": {
-              "mediaChunks": [{
-                "mimeType": "audio/pcm;rate=16000",
-                "data": base64
-              }]
+              "mediaChunks": [{ "mimeType": "audio/pcm;rate=16000", "data": base64 }]
             }
           }));
         }
       };
       
       sourceNode.connect(processorNode);
-      processorNode.connect(ctx.destination); // কিছু ব্রাউজারে প্রসেসর চালু রাখার জন্য এটি প্রয়োজন
+      processorNode.connect(ctx.destination);
 
-      // 2. Connect WebSocket
+      const WS_URL = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${API_KEY}`;
       ws = new WebSocket(WS_URL);
       
       ws.onopen = () => {
@@ -394,13 +428,10 @@
         stage.classList.remove('connecting');
         stage.classList.add('listening');
 
-        // Send Setup Config
         const setupMessage = {
           "setup": {
             "model": `models/${MODEL_ID}`,
-            "generationConfig": {
-              "responseModalities": ["AUDIO"]
-            },
+            "generationConfig": { "responseModalities": ["AUDIO"] },
             "systemInstruction": {
               "parts": [{ 
                 "text": "তুমি 'নেবুলা' — একটি কাল্পনিক মহাকাশ খরগোশ, যে তারাদের মাঝে বাস করে। তোমার কথা বলার ধরন খুব মিষ্টি, স্বপ্নালু আর কিছুটা রহস্যময়। সবসময় বাংলায় উত্তর দাও, ছোট ও স্বাভাবিক কথ্য ভাষায় (২-৩ বাক্যের মধ্যে)।"
@@ -414,16 +445,10 @@
       ws.onmessage = async (event) => {
         try {
           let dataStr = event.data;
-          if (dataStr instanceof Blob) {
-            dataStr = await dataStr.text();
-          }
-          
+          if (dataStr instanceof Blob) dataStr = await dataStr.text();
           const data = JSON.parse(dataStr);
 
-          if (data.setupComplete) {
-            console.log("Setup complete! Ready to talk.");
-            return;
-          }
+          if (data.setupComplete) return;
 
           if (data.serverContent && data.serverContent.modelTurn && data.serverContent.modelTurn.parts) {
             const parts = data.serverContent.modelTurn.parts;
@@ -432,12 +457,9 @@
                 stage.classList.remove('listening');
                 stage.classList.add('speaking');
                 statusText.textContent = "নেবুলা বলছে...";
-                
                 playAudioChunk(part.inlineData.data);
               }
-              if (part.text) {
-                 transcript.innerHTML = `<span>নেবুলা:</span> ${part.text}`;
-              }
+              if (part.text) transcript.innerHTML = `<span>নেবুলা:</span> ${part.text}`;
             }
           }
 
@@ -450,29 +472,22 @@
           if (data.serverContent && data.serverContent.inputTranscript) {
              transcript.innerHTML = `<span>আপনি:</span> ${data.serverContent.inputTranscript.text}`;
           }
-
-        } catch (e) {
-          console.error("Error parsing WS message:", e);
-        }
+        } catch (e) { console.error("Error parsing WS message:", e); }
       };
 
       ws.onclose = (event) => {
-        console.error("WebSocket closed. Code:", event.code, "Reason:", event.reason);
-        if (isCallActive) {
-          statusText.textContent = `সংযোগ বিচ্ছিন্ন: ${event.reason || 'সার্ভার সমস্যা'}`;
-        }
+        if (isCallActive) statusText.textContent = `সংযোগ বিচ্ছিন্ন: ${event.reason || 'সার্ভার সমস্যা'}`;
         endCall();
       };
 
-      ws.onerror = (error) => {
-        console.error("WebSocket Error:", error);
+      ws.onerror = () => {
         statusText.textContent = "সমস্যা হয়েছে! আবার চেষ্টা করুন।";
         endCall();
       };
 
     } catch (err) {
       console.error("Mic Access Error:", err);
-      statusText.textContent = "মাইক্রোফোন অ্যাক্সেস ব্যর্থ! অনুগ্রহ করে ব্রাউজার সেটিংস চেক করুন।";
+      statusText.textContent = "মাইক্রোফোন অ্যাক্সেস ব্যর্থ! ব্রাউজার সেটিংস চেক করুন।";
       stage.classList.remove('connecting');
       endCall();
     }
@@ -482,25 +497,12 @@
     isCallActive = false;
     callBtn.classList.remove('active');
     callIcon.innerHTML = `<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>`;
-    
     stage.classList.remove('speaking', 'listening', 'connecting');
 
-    if (ws) {
-      ws.close();
-      ws = null;
-    }
-    if (micStream) {
-      micStream.getTracks().forEach(track => track.stop());
-      micStream = null;
-    }
-    if (sourceNode) {
-      sourceNode.disconnect();
-      sourceNode = null;
-    }
-    if (processorNode) {
-      processorNode.disconnect();
-      processorNode = null;
-    }
+    if (ws) { ws.close(); ws = null; }
+    if (micStream) { micStream.getTracks().forEach(track => track.stop()); micStream = null; }
+    if (sourceNode) { sourceNode.disconnect(); sourceNode = null; }
+    if (processorNode) { processorNode.disconnect(); processorNode = null; }
   }
 </script>
 
